@@ -620,6 +620,7 @@ function gvQuotationCards(list){
   const actionId=legacy?'':esc(d.id);
   const actions='<button type="button" class="gv-work-primary" onclick="'+editAction+'">Edit / Preview</button>'+
    (!legacy?'<button type="button" class="gv-work-secondary" onclick="invoiceFromQuotation(\''+actionId+'\')">Create / Open Tax Invoice</button>':'')+
+   '<button type="button" class="gv-work-secondary" onclick="deliveryFromQuotation(\''+(legacy==='notice'?'legacy-notice':legacy?'legacy-fs':actionId)+'\')">Delivery Note</button>'+ 
    (legacy==='notice'?'':legacy?'<button type="button" class="gv-work-quiet" onclick="removePublishedFromList(\'fs\')">Hide</button>':'<button type="button" class="gv-work-quiet" onclick="deleteSavedDoc(\''+actionId+'\')">Delete</button>');
   const date=String(d.date||'');
   const displayDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):date;
@@ -654,6 +655,7 @@ function docTable(list){if(!list.length)return '<div class="empty">No additional
  view='editor';
  render();
 }
+function deliveryFromQuotation(id){const source=id==='legacy-notice'?gvNoticeBoardPreset():id==='legacy-fs'?{type:'quotation',number:'GV-Q-2026-FS-001',customer:'Malé City Council',project:'Villimalé Fine Sand Supply',paper:'A4',orientation:'portrait',items:[{desc:'Fine Sand (bag)',qty:100,price:100}]}:docs.find(d=>d.id===id&&d.type==='quotation');if(!source){alert('Quotation not found.');return}const existing=docs.find(d=>d.type==='delivery'&&((source.id&&d.sourceQuotationId===source.id)||d.sourceQuotationNumber===source.number));if(existing){openDoc(existing.id);return}doc=structuredClone(source);doc.id=crypto.randomUUID();doc.type='delivery';doc.number=ref('delivery');doc.sourceQuotationId=source.id||null;doc.sourceQuotationNumber=source.number;doc.date=new Date().toISOString().slice(0,10);doc.valid='';doc.terms='';doc.paid=0;doc.discount=0;doc.gstRate=0;doc.items=doc.items.map(item=>({...item,price:0}));editing=null;view='editor';render()}
 function deliveryFromInvoice(id){const source=docs.find(d=>d.id===id&&d.type==='invoice');if(!source){alert('Save the invoice first.');return}const existing=docs.find(d=>d.type==='delivery'&&d.sourceInvoiceId===id);if(existing){openDoc(existing.id);return}doc=structuredClone(source);doc.id=crypto.randomUUID();doc.type='delivery';doc.number=ref('delivery');doc.sourceInvoiceId=id;doc.date=new Date().toISOString().slice(0,10);doc.valid='';doc.terms='';doc.paid=0;editing=null;view='editor';render()}
 function returnToInvoice(){if(!doc?.sourceInvoiceId)return;const source=docs.find(d=>d.id===doc.sourceInvoiceId);if(source)openDoc(source.id);else alert('Linked invoice not found')}
 function returnToQuotation(){
