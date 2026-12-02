@@ -529,11 +529,14 @@ function isPublishedDuplicate(d){return d&&d.type==='quotation'&&['GV-Q-2026-001
 async function recordPayment(id){const d=docs.find(x=>x.id===id&&x.type==='invoice');if(!d)return;const due=Math.max(0,total(d)-(+d.paid||0));if(!due){alert('Invoice is fully paid.');return}const raw=prompt('Payment received (MVR). Outstanding: '+money(due),String(due));if(raw===null)return;const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>due){alert('Invalid amount or exceeds outstanding balance.');return}d.paid=Math.round(((+d.paid||0)+amount)*100)/100;d.payments=Array.isArray(d.payments)?d.payments:[];d.payments.push({id:crypto.randomUUID(),date:new Date().toISOString().slice(0,10),amount});store();render();try{await gvSaveDoc(d)}catch(e){alert('Saved on device, cloud sync failed: '+e.message)}}
 function paymentsView(){const inv=docs.filter(d=>d.type==='invoice');$('#content').innerHTML='<div class="panel"><h2>Invoice payments</h2><p class="muted">Record payments only after receiving funds. All values in MVR.</p><div style="overflow:auto"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Received</th><th>Balance</th><th>Status</th><th>Action</th></tr></thead><tbody>'+inv.map(d=>'<tr><td>'+esc(d.number)+'</td><td>'+esc(d.customer)+'</td><td>'+money(total(d))+'</td><td>'+money(+d.paid||0)+'</td><td>'+money(Math.max(0,total(d)-(+d.paid||0)))+'</td><td>'+invoiceStatus(d)+'</td><td><button class="secondary" onclick="recordPayment(\''+d.id+'\')">Record payment</button> <button class="secondary" onclick="openDoc(\''+d.id+'\')">Invoice</button></td></tr>').join('')+'</tbody></table></div></div>'}
 function reportView(){const inv=docs.filter(d=>d.type==='invoice'),billed=inv.reduce((n,d)=>n+total(d),0),received=inv.reduce((n,d)=>n+(+d.paid||0),0);$('#content').innerHTML='<div class="cards">'+[['Invoices',inv.length],['Invoiced (MVR)',money(billed)],['Received (MVR)',money(received)],['Outstanding (MVR)',money(Math.max(0,billed-received))]].map(([k,v])=>'<div class="card"><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><div class="panel"><h2>Invoice status</h2>'+['Unpaid','Partially paid','Paid'].map(status=>'<p>'+status+': '+inv.filter(d=>invoiceStatus(d)===status).length+'</p>').join('')+'</div>'}
+function gvNoticeBoardPreset(){return {"id":"published-gv-q-2026-003","type":"quotation","number":"GV-Q-2026-003","customer":"Muhyiddin School\nVillimalé, Maldives","project":"Notice board fabrication and installation","date":"2026-10-29","valid":"","paid":0,"paper":"A4","orientation":"portrait","terms":"Scope as per provided specifications. GST at 8% is included in the grand total.","items":[{"desc":"Supply, fabrication and installation of notice board as per provided specifications.","qty":1,"price":36540}]}}
+function openNoticeBoardQuotation(){const preset=gvNoticeBoardPreset();const existing=docs.find(d=>d.number===preset.number);doc=existing?structuredClone(existing):preset;editing=existing?existing.id:null;view='editor';render()}
 function gvQuotationCards(list){
  const existingNumbers=new Set(list.map(d=>String(d.number||'').trim().toUpperCase()));
  // The fine-sand quotation exists as a legacy printable quotation, not a gv_documents quotation row.
  const includeFineSand=!existingNumbers.has('GV-Q-2026-FS-001')&&localStorage.getItem('gv-hide-published-fs')!=='1';
  const entries=list.map(d=>({d,legacy:false}));
+ if(!existingNumbers.has('GV-Q-2026-003'))entries.push({d:gvNoticeBoardPreset(),legacy:'notice'});
  if(includeFineSand)entries.push({legacy:true,d:{type:'quotation',number:'GV-Q-2026-FS-001',customer:'Malé City Council',project:'Villimalé Fine Sand Supply',date:'2026-11-12',paper:'A4',items:[{desc:'Fine Sand (bag)',qty:100,price:100}]}});
  entries.sort((a,b)=>String(b.d.date||'').localeCompare(String(a.d.date||'')) || String(b.d.number||'').localeCompare(String(a.d.number||'')));
  const groups=new Map();
@@ -546,13 +549,13 @@ function gvQuotationCards(list){
  const renderCard=({d,legacy})=>{
   const name=gvParseCustomer(d.customer||'').name||'Customer';
   const project=String(d.project||'').trim()||'Untitled project';
-  const amount=total(d);
+  const amount=d.number==='GV-Q-2026-003'?total(d)*1.08:total(d);
   const priced=amount>0;
-  const editAction=legacy?'openFineSandQuotation()':"openDoc('"+esc(d.id)+"')";
+  const editAction=legacy==='notice'?'openNoticeBoardQuotation()':legacy?'openFineSandQuotation()':"openDoc('"+esc(d.id)+"')";
   const actionId=legacy?'':esc(d.id);
   const actions='<button type="button" class="gv-work-primary" onclick="'+editAction+'">Edit / Preview</button>'+
    (!legacy?'<button type="button" class="gv-work-secondary" onclick="invoiceFromQuotation(\''+actionId+'\')">Create / Open Invoice</button>':'')+
-   (legacy?'<button type="button" class="gv-work-quiet" onclick="removePublishedFromList(\'fs\')">Hide</button>':'<button type="button" class="gv-work-quiet" onclick="deleteSavedDoc(\''+actionId+'\')">Delete</button>');
+   (legacy==='notice'?'':legacy?'<button type="button" class="gv-work-quiet" onclick="removePublishedFromList(\'fs\')">Hide</button>':'<button type="button" class="gv-work-quiet" onclick="deleteSavedDoc(\''+actionId+'\')">Delete</button>');
   const date=String(d.date||'');
   const displayDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):date;
   return '<article class="gv-work-card" data-quote-card="1" data-doc-type="quotation">'+
